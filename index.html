@@ -5,6 +5,22 @@
 <meta http-equiv="Content-Security-Policy" id="fb-csp" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; font-src 'self' data: https://finnstergram.com; img-src 'self' data: blob: https://arweave.net https://*.arweave.net https://finnstergram.com; connect-src 'self' https://finnbots-rpc.finnstergram.com http://127.0.0.1:8899 https://cloudflareinsights.com https://finnbots-events.finnstergram.com https://finnbots.github.io https://finnstergram.com; media-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
 <title>TONBOT — a FinnBots game</title>
+<!--fb:share-->
+<meta name="description" content="Name answers that add up to exactly 100. Free to play on a phone, tablet or laptop — no download, no sign-up.">
+<link rel="canonical" href="https://finnstergram.com/games/tonbot/">
+<script type="application/ld+json" id="fb-game-ld">{"@context":"https://schema.org","@type":"VideoGame","@id":"https://finnstergram.com/games/tonbot/#game","name":"TONBOT","url":"https://finnstergram.com/games/tonbot/"}</script>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="FinnBots">
+<meta property="og:title" content="TONBOT — can you beat today's score?">
+<meta property="og:description" content="Name answers that add up to exactly 100. Free to play on a phone, tablet or laptop — no download, no sign-up.">
+<meta property="og:url" content="https://tonbot.finnstergram.com/">
+<meta property="og:image" content="https://finnstergram.com/assets/games/tonbot.jpg">
+<meta property="og:image:alt" content="TONBOT gameplay">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="https://finnstergram.com/favicon.ico" sizes="any">
+<link rel="icon" href="https://finnstergram.com/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="https://finnstergram.com/apple-touch-icon.png">
+<!--/fb:share-->
 <style id="fb-fonts">
 /* fb-fonts — the FinnBots lettering, served by finnstergram.com itself (2026-10-28).
    GENERATED into every game page by apply-fonts.js; never hand-edit a game's copy.
@@ -1118,6 +1134,27 @@ html.fb-swipe #padUL,html.fb-swipe #padUR,html.fb-swipe #padDL,html.fb-swipe #pa
   text-decoration:underline; text-underline-offset:3px; }
 .fb-outro-more b{ text-transform:uppercase; letter-spacing:.04em; }
 .fb-outro-more:hover, .fb-outro-more:focus-visible{ opacity:1; }
+</style>
+<style id="fb-coach-css">
+/* FinnBots COACH LAYER — the goal + the one control over the live game (templates/coach-layer.js) */
+.fb-coach{ position:fixed; left:50%; top:22%; transform:translateX(-50%); z-index:80; pointer-events:none;
+  width:max-content; max-width:min(88vw,420px); box-sizing:border-box; padding:12px 18px 13px; border-radius:14px;
+  background:rgba(32,24,38,.92); border:2px solid var(--fb-amber,#f2a03d); box-shadow:4px 4px 0 0 rgba(0,0,0,.45);
+  color:#fff; text-align:center; display:flex; flex-direction:column; gap:6px;
+  animation:fb-coach-in .35s ease-out both; transition:opacity .35s, transform .35s; }
+.fb-coach-goal{ font-family:var(--disp,system-ui); font-weight:400; font-size:clamp(18px,4.6vw,24px); line-height:1.15; letter-spacing:.3px; }
+.fb-coach-how{ font-family:var(--body,system-ui); font-size:clamp(13px,3.4vw,15px); line-height:1.3; color:var(--fb-amber,#f2a03d); font-weight:700; }
+.fb-coach-how::before{ content:"\25B6\FE0E  "; font-size:.8em; }
+.fb-coach-out{ opacity:0; transform:translateX(-50%) translateY(-8px); }
+@keyframes fb-coach-in{ from{ transform:translateX(-50%) translateY(10px); } }   /* position only: a stalled animation (a background tab, a throttled timeline) must still SHOW the box */
+/* placed in free space beside the board by coach-layer.js (data-fb-at = above|below|left|right) */
+.fb-coach.fb-coach-at{ transform:none; animation-name:fb-coach-in-at; }
+.fb-coach.fb-coach-at.fb-coach-out{ transform:translateY(-8px); }
+.fb-coach.fb-coach-tight{ padding:5px 12px 6px; gap:1px; border-radius:10px; box-shadow:3px 3px 0 0 rgba(0,0,0,.45); }
+.fb-coach-tight .fb-coach-goal{ font-size:clamp(15px,4vw,18px); }
+.fb-coach-tight .fb-coach-how{ font-size:clamp(12px,3.2vw,13px); }
+@keyframes fb-coach-in-at{ from{ transform:translateY(10px); } }
+@media (prefers-reduced-motion: reduce){ .fb-coach{ animation:none; transition:none; } }
 </style>
 </head>
 <body>
@@ -3162,6 +3199,183 @@ var FB_FAMILY_CODEC = (function(){
     document.addEventListener('pointercancel', end, true);
   }catch(e){ /* stickiness must never break a game */ } };
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+})();
+</script>
+<script id="fb-coach" data-fb-goal="Name answers that add up to exactly 100" data-fb-touch="Type an answer, tap it, then THROW or STAND" data-fb-keys="Type an answer, Enter to throw, S to stand">
+/* FinnBots COACH LAYER — the first 30 seconds (brief 1, 2026-10-27).
+   Founder: "First 30 seconds of each of the six: starts instantly, the goal is obvious without reading, the first
+   death/win feels good." Before this, a first-time player landed on a 115-193 word How to play card and had to read
+   it and tap Got it before anything moved — on a phone, the whole screen.
+
+   What it does, once, at load:
+   1. If the game's boot opened its rules card (#rulesOverlay.show), close it the way a player's Got it does — by
+      clicking #rulesClose, so the game's own close handler runs — and drop the focus that handler puts on the info
+      button (a Space press would otherwise open the card again). The full rules stay one tap away behind the info
+      button; nothing in them is removed.
+   2. Show TWO lines beside the live game (3. below says where): the goal and the one control, from the site's own data
+      (website/data/games.json `short` + `controls`, written onto this tag by apply-coach.js). It never blocks a tap
+      (pointer-events: none) and it fades on the first touch, click or key, or after 9 seconds.
+   It does nothing on a wallet return (?phantom_action= or ?src=browse): that path belongs to the wallet layer.
+   SOURCE OF TRUTH: this file + coach-layer.css, injected by apply-coach.js, pinned by verify-game.js, driven by
+   verify-coach.js. Never hand-edit a game's copy. */
+(function () {
+  'use strict';
+  var tag = document.getElementById('fb-coach');   /* its own tag carries the words; no tag, no words — never a reason to stop */
+  var at = function (k) { return (tag && tag.getAttribute(k)) || ''; };
+  var q = '';
+  try { q = window.location.search || ''; } catch (e) { /* no location: carry on */ }
+  if (/[?&](phantom_action=|src=browse\b)/.test(q)) return;
+  var goal = at('data-fb-goal'), touch = at('data-fb-touch'), keys = at('data-fb-keys');
+
+  /* 1. the rules card the boot opened: closed as Got it would close it */
+  var rules = document.getElementById('rulesOverlay');
+  function closeBootRules() {
+    if (!rules || !rules.classList.contains('show')) return false;
+    var btn = document.getElementById('rulesClose');
+    if (btn && btn.click) btn.click();
+    if (rules.classList.contains('show')) rules.classList.remove('show');
+    var info = document.getElementById('infoBtn');
+    if (info && document.activeElement === info && info.blur) info.blur();
+    return true;
+  }
+  closeBootRules();
+  /* a game that opens the card a moment after boot (a deferred init) is closed too — within the first 1.5 s only,
+     so a player who opens it on purpose later is never overruled */
+  var watch = null;
+  if (rules && window.MutationObserver) {
+    watch = new MutationObserver(function () { closeBootRules(); });
+    watch.observe(rules, { attributes: true, attributeFilter: ['class'] });
+    setTimeout(function () { if (watch) { watch.disconnect(); watch = null; } }, 1500);
+  }
+
+  /* 1b. a START CARD at boot (2026-11-22 first-minute sweep: Bot Merge's 60-word "Tap to start" card and Mr Bot's
+     "Start shift" card sat over the board — one more card to read and dismiss, which the coach exists to remove).
+     If the game shows a FREE start card (#startCard whose button is not a paid/wallet one), it is hidden and the game's
+     own start button is pressed on the player's first touch on the game. A touch on any other button (Free/Paid, ⓘ)
+     brings the card back untouched. Never on a wallet return (returned above). */
+  (function () {
+    var sc = document.getElementById('startCard'), sb = sc && sc.querySelector('button');
+    if (!sc || !sb || /oil|paid|wallet|connect|25/i.test(sb.textContent || '')) return;
+    var ov = sc.closest ? (sc.closest('.overlay') || sc) : sc;
+    var vis = function (e) { try { var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; } catch (x) { return false; } };
+    if (!vis(sb)) return;
+    var prev = ov.style.display; ov.style.display = 'none'; ov.setAttribute('data-fb-autostart', '1');
+    var arm = function (e) {
+      if (!e.isTrusted) return;
+      ['pointerdown', 'keydown'].forEach(function (ev) { document.removeEventListener(ev, arm, true); });
+      ov.style.display = prev; ov.removeAttribute('data-fb-autostart');
+      var t = e.target, isUi = t && t.closest && t.closest('button, a, input, select, [role=button], .modebar');
+      if (!isUi && sb.click) sb.click();
+    };
+    ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, arm, true); });
+  })();
+
+  /* 2. the goal + the one control, over the live game */
+  if (!goal) return;
+  var coarse = false;
+  try { coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches; } catch (e) { /* desktop */ }
+  var hint = (coarse ? touch : keys) || touch || keys;
+  var box = document.createElement('div');
+  box.className = 'fb-coach';
+  box.setAttribute('role', 'status');
+  box.setAttribute('aria-live', 'polite');
+  var g = document.createElement('b'); g.className = 'fb-coach-goal'; g.textContent = goal; box.appendChild(g);
+  if (hint) { var h = document.createElement('span'); h.className = 'fb-coach-how'; h.textContent = hint; box.appendChild(h); }
+  document.body.appendChild(box);
+
+  /* 3. WHERE: in free space, never over the game (2026-11-20 — measured on every game: at phone size the box covered the
+     top 44-93px of the board on 31 of 37 games — SUMBOT's target, BOTWORD's first row, BOTMAN's maze — while 80-220px of
+     the screen above or below the board sat empty; on laptop and landscape it covered every board, with the room BESIDE
+     it). The board is the largest canvas on screen. Bands are tried in order — above it, below it, left, right — and a
+     spot is free only when every sampled point hits the page's own background (body, or a wrapper as big as a third of
+     the screen): never the board, the top bar, a control or a word — the full box first, then a SLIM one. No free spot
+     (a tablet, where the board fills the screen): the slim box over the top bar (data-fb-at="bar"). Only if even that
+     would touch the board does it sit over the game — as high as it goes, over the board's top edge, never its middle —
+     and says so (data-fb-at="over"); verify-coach --screen measures how much of the board it covers. */
+  function board() {
+    var best = null, area = 0;
+    [].slice.call(document.querySelectorAll('canvas')).forEach(function (c) {
+      var r = c.getBoundingClientRect(), a = r.width * r.height;
+      if (a > area && r.width > 100 && r.height > 100 && r.bottom > 0 && r.top < innerHeight) { best = r; area = a; }
+    });
+    return best;
+  }
+  function free(x, y, w, h) {
+    var W = innerWidth, H = innerHeight, big = W * H / 3;
+    if (x < 0 || y < 0 || x + w > W || y + h > H) return false;
+    for (var i = 0; i < 5; i++) for (var j = 0; j < 3; j++) {
+      var px = x + 2 + (w - 4) * i / 4, py = y + 2 + (h - 4) * j / 2, el = document.elementFromPoint(px, py);
+      if (!el || el === document.body || el === document.documentElement) continue;
+      if (el.tagName === 'CANVAS') return false;
+      var r = el.getBoundingClientRect();
+      if (r.width * r.height < big) return false;
+    }
+    return true;
+  }
+  function place() {
+    if (gone || !box.parentNode) return;
+    var c = board(); if (!c) return;
+    var W = innerWidth, H = innerHeight, cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2;
+    var bands = [
+      { x0: 0, x1: W, y0: 0, y1: c.top, ys: function (h, M) { return [c.top - M - h, (c.top - h) / 2, M]; } },
+      { x0: 0, x1: W, y0: c.bottom, y1: H, ys: function (h, M) { return [c.bottom + M, (c.bottom + H - h) / 2, H - M - h]; } },
+      { x0: 0, x1: c.left, y0: 0, y1: H, ys: function (h) { return [cy - h / 2, c.top, c.bottom - h]; } },
+      { x0: c.right, x1: W, y0: 0, y1: H, ys: function (h) { return [cy - h / 2, c.top, c.bottom - h]; } }
+    ];
+    box.style.visibility = 'hidden';
+    box.classList.add('fb-coach-at');
+    for (var t = 0; t < 2; t++) {                       /* the full box, then the slim one */
+      box.classList.toggle('fb-coach-tight', t === 1);
+      var M = t ? 4 : 8;
+      for (var b = 0; b < bands.length; b++) for (var mw = 420; mw >= 210; mw -= 105) {   /* wide, then narrower: a gap between two pads */
+        var B = bands[b], bw = B.x1 - B.x0 - 2 * M;
+        if (bw < 200 || B.y1 - B.y0 < 40) continue;
+        box.style.maxWidth = Math.min(bw, mw) + 'px'; box.style.left = '0px'; box.style.top = '0px';
+        var w = box.offsetWidth, h = box.offsetHeight;
+        if (h > B.y1 - B.y0 - 2 * M || h > (t ? 92 : 128)) continue;   /* never a tall thin column of words */
+        var x = b < 2 ? Math.max(B.x0 + M, Math.min(B.x1 - M - w, cx - w / 2)) : B.x0 + (B.x1 - B.x0 - w) / 2;
+        var ys = B.ys(h, M);
+        for (var k = 0; k < ys.length; k++) {
+          var y = Math.max(B.y0 + M, Math.min(B.y1 - M - h, ys[k]));
+          if (free(x, y, w, h)) { put(x, y, ['above', 'below', 'left', 'right'][b]); return; }
+        }
+      }
+    }
+    /* no free spot (a tablet: the board fills the screen, as it should): the slim box over the TOP BAR — the title and
+       the Free/Paid strip are covered for a few seconds, never the game. Allowed only if it stays off the board. */
+    box.style.maxWidth = Math.min(W - 8, 420) + 'px'; box.style.left = '0px'; box.style.top = '0px';
+    var w2 = box.offsetWidth, h2 = box.offsetHeight;
+    var x2 = Math.max(4, Math.min(W - 4 - w2, cx - w2 / 2));
+    if (c.top - 2 - h2 >= 2) { put(x2, Math.max(2, (c.top - h2) / 2), 'bar'); return; }
+    /* still no room: as high as it goes, so it covers the board's top EDGE (its frame) rather than its middle, and
+       says so — verify-coach --screen measures how much of the board it covers */
+    put(x2, 2, 'over');
+  }
+  function put(x, y, at) {
+    box.style.left = Math.round(x) + 'px'; box.style.top = Math.round(y) + 'px';
+    box.setAttribute('data-fb-at', at); box.style.visibility = '';
+  }
+  try { place(); } catch (e) { box.style.visibility = ''; }
+  var again = function () { try { place(); } catch (e) { box.style.visibility = ''; } };
+  if (window.requestAnimationFrame) requestAnimationFrame(again);
+  setTimeout(again, 300); setTimeout(again, 1200);
+  window.addEventListener('resize', again);
+  window.addEventListener('load', again);
+
+  var gone = false;
+  function hide() {
+    if (gone) return; gone = true;
+    window.removeEventListener('resize', again);
+    box.classList.add('fb-coach-out');
+    setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); }, 400);
+    ['pointerdown', 'touchstart', 'keydown'].forEach(function (ev) { document.removeEventListener(ev, hide, true); });
+  }
+  ['pointerdown', 'touchstart', 'keydown'].forEach(function (ev) { document.addEventListener(ev, hide, true); });
+  /* gone by itself after 9 s — unless the run is still WAITING for the first touch (stickiness.js section 6): then the
+     coach IS the start card, and taking it away would leave a frozen game with nothing saying what to do */
+  (function auto() { setTimeout(function () {
+    if (window.__fbHold && window.__fbHold.waiting && window.__fbHold.waiting()) return auto();
+    hide(); }, 9000); })();
 })();
 </script>
 <script id="fb-beacon">(function(){try{if(/(?:^|;\s*)fb-me=1(?:;|$)/.test(document.cookie||''))return;}catch(e){}var s=document.createElement('script');s.defer=true;s.src='https://static.cloudflareinsights.com/beacon.min.js';s.setAttribute('data-cf-beacon','{"token": "b11bf18cfe07453484c01ca2d417e772"}');(document.body||document.documentElement).appendChild(s);})();</script>
