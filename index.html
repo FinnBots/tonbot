@@ -3394,6 +3394,67 @@ var FB_FAMILY_CODEC = (function(){
     hide(); }, 9000); })();
 })();
 </script>
+<script id="fb-typing-view">
+/* fb-typing-view v1 (2026-12-11) — the QUESTION stays on screen while a phone player types.
+   A phone keyboard does not make the page smaller: the browser slides the page up until the answer box shows, and on a
+   375x812 phone that put the question above the top of the screen for as long as the player was typing (TONBOT, RAREBOT:
+   the only two games with an answer box). While the box has the focus and a keyboard covers the page, the page is made
+   exactly as tall as what can be seen, and the question, the score and the game's own message stand as plain text above
+   the box; the board keeps what room is left, or steps aside when that is too little to read. Keyboard gone = the page as
+   it was. It only READS the game's state; it never changes the run, the clock or the score. */
+(function(){
+  var vv = window.visualViewport, inp = document.getElementById('answer'), root = document.documentElement;
+  var pad = inp && inp.closest('.controls');
+  if(!vv || !pad) return;
+  var css = document.createElement('style');
+  css.textContent =
+    '.fb-ask{display:none}' +
+    'html.fb-typing,html.fb-typing body{height:var(--fb-seen)!important;min-height:0!important;overflow:hidden}' +
+    'html.fb-typing .wrap{height:var(--fb-seen)!important;min-height:0!important}' +
+    'html.fb-typing .topbar,html.fb-typing .facts,html.fb-typing .foot,html.fb-typing .fb-coach{display:none!important}' +
+    'html.fb-typing .sugg{flex-wrap:nowrap!important;overflow-x:auto;height:42px;flex:0 0 auto}' +
+    'html.fb-typing .sug{flex:0 0 auto}' +
+    'html.fb-typing .fb-ask{display:block;background:#16202b;color:#fff;border-radius:12px;padding:8px 12px;text-align:center;' +
+      'font:700 18px/1.25 "Plus Jakarta Sans",system-ui,sans-serif}' +
+    'html.fb-typing .fb-ask small{display:block;margin-top:4px;font-weight:600;font-size:14px;line-height:1.35;color:#ffd08a}' +
+    'html.fb-typing.fb-typing-tight .surface{display:none!important}';
+  document.head.appendChild(css);
+  var ask = document.createElement('div'), q = document.createElement('span'), info = document.createElement('small');
+  ask.className = 'fb-ask'; ask.id = 'fb-ask'; ask.appendChild(q); ask.appendChild(info);
+  pad.insertBefore(ask, pad.firstChild);
+
+  function game(){ var e = window.TONBOTEngine || window.RAREBOTEngine; try{ return e && e.state(); }catch(x){ return null; } }
+  function words(s){
+    if(s.msgT > 0 && s.msg) return s.msg;
+    if(s.rounds) return 'Question ' + Math.min(s.r + 1, s.rounds.length) + ' of ' + s.rounds.length + ' · ' + Math.max(0, Math.ceil(s.clock / 1000)) + ' s left · score ' + s.score;
+    return s.unit + ' Total ' + s.total + ' of 100 · dart ' + Math.min(s.darts.length + 1, 3) + ' of 3';
+  }
+  /* RAREBOT's keyboard stays up between questions, so its result card is said here as well */
+  function result(s){ var p = s.picks[s.r], l = (s.rounds[s.r] || {}).ans || [], rare = l.length ? l[l.length - 1].n : '';
+    return [p && p.p ? (p.p >= 67 ? 'SUPER RARE! +' : p.p >= 34 ? 'RARE! +' : 'COMMON +') + p.p + ' · ' + p.n : s.clock <= 0 ? "TIME'S UP · no points this time" : 'SKIPPED · no points this time',
+            (rare ? 'Rarest on our list: ' + rare + ' · ' : '') + 'score ' + s.score]; }
+  function question(s){ return s.rounds ? (s.rounds[s.r] || {}).prompt || '' : s.title; }
+  function set(el, t){ if(el.textContent !== t) el.textContent = t; }
+
+  var on = false, seen = 0;
+  function paint(){
+    var s = game(), typing = !!s && document.activeElement === inp && s.phase === 'play' && innerHeight - vv.height > 120;
+    var card = typing && s.rounds && s.beat === 'reveal' ? result(s) : null;
+    if(typing && s.beat !== '' && !card){ inp.blur(); return; }        /* the run's last card: the keyboard goes, the board shows it */
+    if(typing){ set(q, card ? card[0] : question(s)); set(info, card ? card[1] : words(s)); }
+    if(typing === on && (!on || Math.abs(seen - vv.height) < 1)){ if(on && (vv.offsetTop > 1 || scrollY > 0)) scrollTo(0, 0); return; }
+    on = typing; seen = vv.height;
+    root.classList.toggle('fb-typing', on);
+    root.classList.toggle('fb-typing-tight', on && vv.height < 520);
+    if(on) root.style.setProperty('--fb-seen', Math.floor(vv.height) + 'px'); else root.style.removeProperty('--fb-seen');
+    scrollTo(0, 0);
+    dispatchEvent(new Event('resize'));        /* the game's own fitCanvas */
+  }
+  vv.addEventListener('resize', paint); vv.addEventListener('scroll', paint);
+  inp.addEventListener('focus', function(){ setTimeout(paint, 60); }); inp.addEventListener('blur', function(){ setTimeout(paint, 60); });
+  setInterval(function(){ if(on || document.activeElement === inp) paint(); }, 250);
+})();
+</script>
 <script id="fb-beacon">(function(){try{if(/(?:^|;\s*)fb-me=1(?:;|$)/.test(document.cookie||''))return;}catch(e){}var s=document.createElement('script');s.defer=true;s.src='https://static.cloudflareinsights.com/beacon.min.js';s.setAttribute('data-cf-beacon','{"token": "b11bf18cfe07453484c01ca2d417e772"}');(document.body||document.documentElement).appendChild(s);})();</script>
 <script id="fb-analytics">
 /* ==========================================================================
