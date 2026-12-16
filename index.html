@@ -1225,7 +1225,7 @@ html.fb-swipe #padUL,html.fb-swipe #padUR,html.fb-swipe #padDL,html.fb-swipe #pa
         <li>One <b>category</b> a day, the same for everyone. Every answer is worth a <b>number</b> in it &mdash; a place in a ranking, or the number itself.</li>
         <li>Type an answer and pick it from the list: that is a <b>dart</b>. Its number is added to your total.</li>
         <li>Land on <b>exactly 100</b> in up to <b>three darts</b>. Go over 100 and it is a <b>bust</b>.</li>
-        <li>Happy with your total? <b>STAND</b> after any dart to keep it.</li>
+        <li>Happy with your total? <b>STAND</b> after any dart to keep it. Stuck before your first dart? <b>STAND</b> shows today&rsquo;s answers.</li>
         <li>Bust, but one answer is worth exactly 100? You get <b>one bonus shot</b> to name it.</li>
         <li>Score: your total &times; 10, plus 1 for every dart you did not need. A bullseye scores <b>1,000</b> or more.</li>
       </ul>
@@ -1384,7 +1384,8 @@ function throwDart(s, text){
 function stand(s){
   if (!inBoard(s)) return { ok:false };
   if (s.redeem){ s.redeem=false; s.redeemed=true; finish(s, 'bust'); return { ok:true, gaveUp:true }; }
-  if (!s.darts.length) return { ok:false, err:'Throw a dart first' };
+  /* before any dart STAND shows today's answers and ends the run (PE-2026-12-16: a player who knows no answer had no way to finish) */
+  if (!s.darts.length){ finish(s, 'shown'); return { ok:true, shown:true }; }
   finish(s, 'stood'); return { ok:true };
 }
 /* a way to 100 to show at the end: the one whose LEAST famous answer is most famous (a player can follow it) */
@@ -1433,7 +1434,7 @@ function shareResult(s){
   const marks = s.darts.map(d => d.total===TARGET ? '\u{1F3AF}' : d.total>TARGET ? '\u{1F4A5}' : '\u{1F7E2}');
   if (s.bonus) marks.push(s.why==='redeemed' ? '\u{1F3AF}' : '\u{1F4A5}');
   const head = s.won ? (s.why==='redeemed' ? '100 with the bonus shot' : '100 in '+s.darts.length+(s.darts.length===1?' dart':' darts'))
-    : s.why==='bust' ? 'Bust!' : 'Stood on '+s.total;
+    : s.why==='bust' ? 'Bust!' : s.why==='shown' ? 'Looked at the answers' : 'Stood on '+s.total;
   return { lines:[ s.title, head+' · '+String(s.score).replace(/\B(?=(\d{3})+(?!\d))/g, ',')+' points', marks.join(' ') ] };
 }
 const shareSecrets = s => s.ans.map(a => a.n);
@@ -1509,6 +1510,7 @@ if(!HEADLESS){
   function mmss(ms){ const t=Math.max(0,Math.ceil(ms/1000)); return Math.floor(t/60)+':'+pad(t%60,2); }
   function verdict(){ if (s.won) return s.why==='redeemed' ? 'BULLSEYE — WITH THE BONUS SHOT!' : 'BULLSEYE — EXACTLY 100!';
     if (s.why==='bust') return 'BUST — OVER 100';
+    if (s.why==='shown') return "TODAY'S ANSWERS";
     if (s.why==='time') return s.darts.length ? 'OUT OF TIME — STOOD ON '+s.total : 'OUT OF TIME';
     return 'STOOD ON '+s.total; }
   function setText(id, t){ const e=document.getElementById(id); if (e) e.textContent=t; }
@@ -1598,7 +1600,7 @@ if(!HEADLESS){
     heroBot(46, y0+14, 52);
     ctx.textAlign='center'; ctx.textBaseline='alphabetic';
     ctx.fillStyle = s.won ? C.good : C.bad; ctx.font='32px '+PX;
-    ctx.fillText(s.won ? (s.why==='redeemed' ? 'BONUS BULLSEYE!' : 'BULLSEYE! 100') : s.why==='bust' ? 'BUST!' : 'STOOD ON '+s.total, RUN.w/2+20, y0+48);
+    ctx.fillText(s.won ? (s.why==='redeemed' ? 'BONUS BULLSEYE!' : 'BULLSEYE! 100') : s.why==='bust' ? 'BUST!' : s.why==='shown' ? "TODAY'S ANSWERS" : 'STOOD ON '+s.total, RUN.w/2+20, y0+48);
     ctx.fillStyle=C.muted; ctx.font='700 13px '+F; ctx.fillText(s.won ? 'Exactly 100. A way that also works:' : 'A way to hit exactly 100:', RUN.w/2, y0+86);
     ctx.fillStyle='#fff'; const way = (s.way||[]).map(a => a.n+' ('+a.v+')').join(' + ');
     wrap(way || 'no three answers make 100 today', RUN.w/2, y0+112, RUN.w-90, 16, '700', 20, 2);
