@@ -110,11 +110,20 @@
   .tonpad .sugg.empty::before{content:'Type two letters — answers appear here';color:#7d8b99;font-size:14px;line-height:40px;padding-left:4px}
   .tonpad .sug{font:700 15px/1 "Plus Jakarta Sans",system-ui,sans-serif;padding:10px 14px;min-height:40px;border-radius:999px;border:1px solid #3a4654;background:#24303d;color:#fff;cursor:pointer}
   .tonpad .sug.on{background:#e63946;border-color:#e63946}
+  .tonpad .suglab{flex:0 0 100%;color:#4a3a30;font:700 14px/1.2 "Plus Jakarta Sans",system-ui,sans-serif;padding-left:4px}
+  html.fb-typing .suglab{display:none}
   .tonpad .row{display:flex;gap:8px;align-items:center}
   .tonpad input{flex:1;min-width:0;height:48px;border-radius:12px;border:2px solid #3a4654;background:#0e151d;color:#fff;font:600 18px "Plus Jakarta Sans",system-ui,sans-serif;padding:0 14px}
   .tonpad input:focus{outline:none;border-color:#e63946}
   .tonpad .ctl{font-size:14px;letter-spacing:.5px;min-width:84px;height:48px;padding:0 14px;border-radius:999px}
   .tonpad .ctl.go{background:#e63946;color:#fff}
+  /* phone held sideways: everything to tap lives in the gutter right of the board, never over it (22 Dec: the answers sat on the board and the menu) */
+  @media (orientation:landscape) and (max-height:560px){
+    html:not(.fb-typing) .controls[class].tonpad{left:auto;top:52px;width:calc(50vw - 144px);padding:0 10px 10px 6px;box-sizing:border-box;flex-direction:column;align-items:stretch;justify-content:flex-end;gap:8px}
+    html:not(.fb-typing) .tonpad .row{flex-wrap:wrap}
+    html:not(.fb-typing) .tonpad input{flex:1 0 100%}
+    html:not(.fb-typing) .controls[class].tonpad .ctl{flex:1;min-width:0;min-height:48px;height:48px}
+  }
   /* ===== ORIENTATION-AWARE PLAY AREA (JS adds body.is-portrait / .is-landscape from the canvas aspect) =====
      LANDSCAPE games are width-bound → the 1400px .wrap already grows them; nothing extra needed.
      PORTRAIT games are height-bound → the ONLY way to enlarge the canvas is to reclaim vertical chrome,
@@ -1385,6 +1394,20 @@ function suggest(s, text, max){
   return out.slice(0, max||6).map(x => x[2]);
 }
 
+/* STARTERS (22 Dec 2026): four well-known answers to TAP, so the first move is one touch and not an empty box. The day's four are the same for
+   every player. Rules the gate proves (sim-tons.js): the first tap can never bust, and no one, two or three of the four ever make exactly 100,
+   so tapping alone never wins. Two smaller numbers and two bigger ones where the category has them, most famous first: they teach the scale. */
+const START_N = 4, START_MAX = 50;
+function starters(s){
+  if (s.starts) return s.starts.filter(n => !s.darts.some(d => d.n===n));
+  const by=s.ans.slice().sort((x,y) => y.f-x.f || x.n.localeCompare(y.n)), pick=[];
+  const clash = a => { const v=pick.map(p => p.v); if (a.v===TARGET || v.some(x => x+a.v===TARGET)) return true;
+    for (let i=0;i<v.length;i++) for (let j=i+1;j<v.length;j++) if (v[i]+v[j]+a.v===TARGET) return true; return false; };
+  const take = (ok, n) => { for (const a of by){ if (n<=0 || pick.length>=START_N) break; if (ok(a) && !pick.includes(a) && !clash(a)){ pick.push(a); n--; } } };
+  take(a => a.v>=20 && a.v<=START_MAX, 2); take(a => a.v<20, 2); take(a => a.v<=START_MAX, START_N); take(a => a.v<TARGET, START_N);
+  pick.sort((x,y) => y.f-x.f || x.n.localeCompare(y.n)); s.starts=pick.map(a => a.n); return s.starts.slice();
+}
+
 /* ---- PLAYER ACTIONS (the browser half and the gates both call these) ------- */
 function throwDart(s, text){
   if (!inBoard(s)) return { ok:false };
@@ -1470,7 +1493,7 @@ const shareSecrets = s => s.ans.map(a => a.n);
 const HEADLESS = (typeof document === 'undefined');
 if(HEADLESS){
   module.exports = { CFG, RUN, TARGET, DARTS, RUN_MS, REVEAL_MS, WIN_MS, PTS_TOTAL, EPOCH, BANK,
-    newRun, stepGame, throwDart, stand, next, suggest, find, bestWay, dayIndex, norm, rng32, shareResult, shareSecrets };
+    newRun, stepGame, throwDart, stand, next, suggest, starters, find, bestWay, dayIndex, norm, rng32, shareResult, shareSecrets };
 }
 
 /* ======================= DOM / RENDER / INPUT (browser) =================== */
@@ -1519,7 +1542,14 @@ if(!HEADLESS){
     ui.sug.forEach((n,i)=>{ const b=document.createElement('button'); b.type='button'; b.className='sug'+(i===ui.cur?' on':''); b.textContent=n;
       b.setAttribute('role','option'); b.setAttribute('aria-selected', i===ui.cur ? 'true' : 'false');
       b.addEventListener('pointerdown', e=>{ e.preventDefault(); doThrow(n); }); sugBox.appendChild(b); });
-    sugBox.classList.toggle('empty', !ui.sug.length);
+    /* nothing typed yet: the day's four to tap (never during the bonus shot, which asks for one exact answer) */
+    const st = inp && !inp.value.trim() && inBoard(s) && !s.redeem ? starters(s) : [];
+    if (st.length){ const l=document.createElement('span'); l.className='suglab'; l.textContent = s.darts.length ? 'Tap another, or type your own:' : 'Tap one to start, or type your own:'; sugBox.appendChild(l); }
+    st.forEach(n=>{ const b=document.createElement('button'); b.type='button'; b.className='sug'; b.textContent=n; b.setAttribute('role','option'); b.setAttribute('aria-selected','false');
+      b.addEventListener('pointerdown', e=>{ e.preventDefault(); doThrow(n, true); });
+      b.addEventListener('click', e=>{ if (e.detail===0) doThrow(n, true); });   /* keyboard and screen readers */
+      sugBox.appendChild(b); });
+    sugBox.classList.toggle('empty', !ui.sug.length && !st.length);
     if (bS) bS.textContent = s.redeem ? 'NO THANKS' : 'STAND';
   }
   function clearInput(){ if (inp) inp.value=''; ui.cur=0; listAnswers(); }
@@ -1619,7 +1649,7 @@ if(!HEADLESS){
         ctx.fillStyle = d.total>TARGET ? C.bad : d.total===TARGET ? C.good : '#fff'; ctx.font='20px '+PX;
         ctx.fillText(d.total>TARGET ? 'BUST' : '= '+d.total, RUN.w-36, y+h/2); }
       else { ctx.fillStyle='#5d6b7a'; ctx.font='600 14px '+F;
-        ctx.fillText(i===s.darts.length && inBoard(s) ? (s.redeem ? '—' : 'type an answer below') : '—', 110, y+h/2); }
+        ctx.fillText(i===s.darts.length && inBoard(s) ? (s.redeem ? '—' : 'tap or type an answer') : '—', 110, y+h/2); }
       ctx.textBaseline='alphabetic'; }
   }
   function drawEnd(){ const h=172, y0=BY-h/2-10;
@@ -1643,13 +1673,13 @@ if(!HEADLESS){
   /* ======================= INPUT ======================= */
   function canAct(){ return active && inBoard(s) && !rulesO.classList.contains('show'); }
   function inBeatNow(){ return active && s.phase==='play' && s.beat!=='' && s.beatT < (s.won?WIN_MS:REVEAL_MS)-700 && !rulesO.classList.contains('show'); }
-  function doThrow(text){ if (!canAct()) return;
+  function doThrow(text, tapped){ if (!canAct()) return;
     const pick = find(s, text) ? text : (ui.sug[ui.cur] || text);
     const r=throwDart(s, pick);
     if (r.err){ blip(160,0.08); say(s, r.err, 1800); return; }
     if (r.bull){ blip(880,0.4); ui.cheer=900; } else if (r.bust){ blip(150,0.3); } else blip(620,0.06);
     if (!r.bull && !r.bust && !r.chance && !r.done) say(s, '+'+r.value+' — total '+s.total+(s.darts.length<DARTS ? '. Throw again or STAND' : ''), 2200);
-    clearInput(); if (inp && inBoard(s)) inp.focus({ preventScroll:true });
+    clearInput(); if (inp && inBoard(s) && !tapped) inp.focus({ preventScroll:true });   /* a tap must not open the phone keyboard over the board */
     if (!inBoard(s) && inp) inp.blur(); }
   function doStand(){ if (!canAct()) return; const r=stand(s); if (r.err){ blip(160,0.08); say(s, r.err, 1600); return; } blip(r.gaveUp?150:520,0.12); clearInput(); if (inp) inp.blur(); }
   cv.addEventListener('pointerdown', e=>{ e.preventDefault(); if (inBeatNow()){ next(s); return; } if (canAct() && inp) inp.focus(); });
@@ -3533,7 +3563,7 @@ var FB_FAMILY_CODEC = (function(){
   }catch(e){ /* stickiness must never break a game */ }
 })();
 </script>
-<script id="fb-coach" data-fb-goal="Name answers that add up to exactly 100" data-fb-touch="Type an answer, tap it, then THROW or STAND" data-fb-keys="Type an answer, Enter to throw, S to stand">
+<script id="fb-coach" data-fb-goal="Name answers that add up to exactly 100" data-fb-touch="Tap an answer to throw it, or type your own" data-fb-keys="Click an answer to throw it, or type your own">
 /* FinnBots COACH LAYER — the first 30 seconds (brief 1, 2026-10-27).
    Founder: "First 30 seconds of each of the six: starts instantly, the goal is obvious without reading, the first
    death/win feels good." Before this, a first-time player landed on a 115-193 word How to play card and had to read
