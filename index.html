@@ -1420,7 +1420,7 @@ function newRun(dayKey, today){
 }
 function say(s, m, ms){ s.msg=m; s.msgT=ms||2000; }
 const inBoard = s => s.phase==='play' && s.beat==='';
-const used = (s, a) => s.darts.some(d => d.n===a.n) || (s.bonus && s.bonus.n===a.n);
+const used = (s, a) => s.darts.some(d => d.n===a.n) || s.bounced===a.n || (s.bonus && s.bonus.n===a.n);
 
 /* ---- ANSWERS: what a typed text means ------------------------------------- */
 /* exact: the one answer whose name or alias IS the text (the gate proved each key names one answer) */
@@ -1453,6 +1453,19 @@ function starters(s){
   pick.sort((x,y) => y.f-x.f || x.n.localeCompare(y.n)); s.starts=pick.map(a => a.n); return s.starts.slice();
 }
 
+/* THE LAST DART (26 Dec 2026), free play only: tapping the starters was over in three touches and could never win. With one dart left the
+   four to tap are now a question: exactly ONE of them makes 100 (or, on a day with no such answer, gets nearest without going over). The other three are the best known answers that do not. Picked from the
+   day's own numbers, no dice, so two players who threw the same darts see the same four. */
+function lastFour(s){
+  if (!s.easy || s.redeem || s.darts.length!==DARTS-1) return null;
+  if (s.lastSet) return s.lastSet;
+  const need=TARGET-s.total, by=s.ans.filter(a => !used(s,a)).sort((x,y) => y.f-x.f || x.n.localeCompare(y.n)), best=Math.max(0, ...by.filter(a => a.v<=need).map(a => a.v)), hit=by.find(a => a.v===best);
+  if (!hit) return null;
+  const near=by.filter(a => a.v!==best).slice(0, 24), other=[]; for (const a of near){ if (other.length>=START_N-1) break; if (!other.some(o => o.v===a.v)) other.push(a); }
+  if (other.length<START_N-1) return null;
+  s.lastBest=best; s.lastSet=[hit].concat(other).map(a => a.n).sort((x,y) => x.localeCompare(y)); return s.lastSet;
+}
+
 /* ---- PLAYER ACTIONS (the browser half and the gates both call these) ------- */
 function throwDart(s, text){
   if (!inBoard(s)) return { ok:false };
@@ -1464,6 +1477,8 @@ function throwDart(s, text){
     if (a.v===TARGET){ s.total=TARGET; finish(s, 'redeemed'); return { ok:true, value:a.v, bull:true, bonus:true }; }
     finish(s, 'bust'); return { ok:true, value:a.v, bust:true, bonus:true };
   }
+  /* free play (26 Dec 2026): the first dart of a run that goes over 100 bounces out, and you throw it again */
+  if (s.easy && !s.bounced && s.total+a.v>TARGET){ s.bounced=a.n; s.lastSet=null; say(s, a.n+' is '+a.v+': too many! It bounces out. Throw again', 5200); return { ok:true, value:a.v, bounced:true }; }
   s.total += a.v; s.darts.push({ n:a.n, v:a.v, total:s.total }); s.lastDart=s.timeMs;
   if (s.total===TARGET){ finish(s, 'bull'); return { ok:true, value:a.v, bull:true }; }
   if (s.total>TARGET){
@@ -1538,7 +1553,7 @@ const shareSecrets = s => s.ans.map(a => a.n);
 const HEADLESS = (typeof document === 'undefined');
 if(HEADLESS){
   module.exports = { CFG, RUN, TARGET, DARTS, RUN_MS, REVEAL_MS, WIN_MS, PTS_TOTAL, EPOCH, BANK,
-    newRun, stepGame, throwDart, stand, next, suggest, starters, find, bestWay, dayIndex, norm, rng32, shareResult, shareSecrets };
+    newRun, stepGame, throwDart, stand, next, suggest, starters, lastFour, find, bestWay, dayIndex, norm, rng32, shareResult, shareSecrets };
 }
 
 /* ======================= DOM / RENDER / INPUT (browser) =================== */
@@ -1549,7 +1564,8 @@ if(!HEADLESS){
   const SS=2; cv.width=RUN.w*SS; cv.height=RUN.h*SS; ctx.setTransform(SS,0,0,SS,0,0);
   const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   /* EVERY fresh run is dealt from today's seed (the seed layer is in <head>) */
-  function freshRun(){ try{ if(window.FB_SEED) window.FB_SEED.reseed(); }catch(e){} return newRun(); }
+  /* a free run is marked easy (26 Dec 2026): only it gets the kinder start. A paid run, and a restart in the middle of one, never does */
+  function freshRun(paid){ try{ if(window.FB_SEED) window.FB_SEED.reseed(); }catch(e){} const r=newRun(); if(!paid && !document.body.classList.contains('mode-paid')) r.easy=true; return r; }
   let s=freshRun(), active=true, prevPhase='play';
   const ui = { sug:[], cur:0, cheer:0 };
 
@@ -1588,8 +1604,8 @@ if(!HEADLESS){
       b.setAttribute('role','option'); b.setAttribute('aria-selected', i===ui.cur ? 'true' : 'false');
       b.addEventListener('pointerdown', e=>{ e.preventDefault(); doThrow(n); }); sugBox.appendChild(b); });
     /* nothing typed yet: the day's four to tap (never during the bonus shot, which asks for one exact answer) */
-    const st = inp && !inp.value.trim() && inBoard(s) && !s.redeem ? starters(s) : [];
-    if (st.length){ const l=document.createElement('span'); l.className='suglab'; l.textContent = s.darts.length ? 'Tap another, or type your own:' : 'Tap one to start, or type your own:'; sugBox.appendChild(l); }
+    const st = inp && !inp.value.trim() && inBoard(s) && !s.redeem ? (lastFour(s) || starters(s).filter(n => n!==s.bounced)) : [];
+    if (st.length){ const l=document.createElement('span'); l.className='suglab'; l.textContent = lastFour(s) ? 'Last dart: one of these takes you to '+(s.total+s.lastBest)+'. Which?' : s.darts.length ? (TARGET-s.total)+' to go. Tap another, or type your own:' : 'Tap one to start, or type your own:'; sugBox.appendChild(l); }
     st.forEach(n=>{ const b=document.createElement('button'); b.type='button'; b.className='sug'; b.textContent=n; b.setAttribute('role','option'); b.setAttribute('aria-selected','false');
       b.addEventListener('pointerdown', e=>{ e.preventDefault(); doThrow(n, true); });
       b.addEventListener('click', e=>{ if (e.detail===0) doThrow(n, true); });   /* keyboard and screen readers */
@@ -1723,7 +1739,7 @@ if(!HEADLESS){
     const r=throwDart(s, pick);
     if (r.err){ blip(160,0.08); say(s, r.err, 1800); return; }
     if (r.bull){ blip(880,0.4); ui.cheer=900; } else if (r.bust){ blip(150,0.3); } else blip(620,0.06);
-    if (!r.bull && !r.bust && !r.chance && !r.done) say(s, '+'+r.value+' — total '+s.total+(s.darts.length<DARTS ? '. Throw again or STAND' : ''), 2200);
+    if (r.bounced) blip(150,0.3); else if (!r.bull && !r.bust && !r.chance && !r.done) say(s, '+'+r.value+' — total '+s.total+(s.darts.length<DARTS ? '. Throw again or STAND' : ''), 2200);
     clearInput(); if (inp && inBoard(s) && !tapped) inp.focus({ preventScroll:true });   /* a tap must not open the phone keyboard over the board */
     if (!inBoard(s) && inp) inp.blur(); }
   function doStand(){ if (!canAct()) return; const r=stand(s); if (r.err){ blip(160,0.08); say(s, r.err, 1600); return; } blip(r.gaveUp?150:520,0.12); clearInput(); if (inp) inp.blur(); }
@@ -1751,8 +1767,8 @@ if(!HEADLESS){
   if (bS) bS.addEventListener('click', ()=>{ if (inBeatNow()){ next(s); return; } doStand(); });
 
   // ---- engine contract (Paid layer arms/observes a run) ----
-  function startRun(){ s=freshRun(); resetUi(); active=true; prevPhase='play'; rulesO.classList.remove('show'); overO.classList.remove('show'); paidO.classList.remove('show'); }
-  function idleForPaid(){ s=freshRun(); resetUi(); active=false; }
+  function startRun(){ s=freshRun(true); resetUi(); active=true; prevPhase='play'; rulesO.classList.remove('show'); overO.classList.remove('show'); paidO.classList.remove('show'); }
+  function idleForPaid(){ s=freshRun(true); resetUi(); active=false; }
   function resumeFree(){ s=freshRun(); resetUi(); active=true; prevPhase='play'; overO.classList.remove('show'); }
   window.TONBOTEngine = { start:startRun, idle:idleForPaid, resumeFree:resumeFree, state:()=>s, shareResult, shareSecrets };
   function endRun(){ active=false; syncHUD(); listAnswers();
