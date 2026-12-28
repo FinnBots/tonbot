@@ -1743,7 +1743,12 @@ if(!HEADLESS){
     clearInput(); if (inp && inBoard(s) && !tapped) inp.focus({ preventScroll:true });   /* a tap must not open the phone keyboard over the board */
     if (!inBoard(s) && inp) inp.blur(); }
   function doStand(){ if (!canAct()) return; const r=stand(s); if (r.err){ blip(160,0.08); say(s, r.err, 1600); return; } blip(r.gaveUp?150:520,0.12); clearInput(); if (inp) inp.blur(); }
-  cv.addEventListener('pointerdown', e=>{ e.preventDefault(); if (inBeatNow()){ next(s); return; } if (canAct() && inp) inp.focus(); });
+  /* A TAP ON THE BOARD (28 Dec 2026): it looked like nothing had happened, or opened the phone's keyboard over the answers. Now the answers to
+     tap hop, one after another, and a touch never opens the keyboard while there are some. It picks nothing for the player. */
+  function showPicks(){ const L=sugBox ? [...sugBox.querySelectorAll('.sug')].filter(b=>b.offsetWidth) : []; if (!L.length) return false;
+    if (!reduce) L.forEach((b,i)=>{ if (b.animate) b.animate([{ transform:'none' },{ transform:'translateY(-9px) scale(1.06)' },{ transform:'none' }], { duration:380, delay:i*110, easing:'ease-out' }); });
+    say(s, "Pick an answer below and Bot 2969 throws it!", 2600); return true; }
+  cv.addEventListener('pointerdown', e=>{ e.preventDefault(); if (inBeatNow()){ next(s); return; } if (!canAct()) return; const p=showPicks(); if (inp && !(p && e.pointerType==='touch')) inp.focus(); });
   cv.addEventListener('contextmenu', e=>e.preventDefault());
   if (inp){
     inp.addEventListener('input', ()=>{ ui.cur=0; listAnswers(); });
